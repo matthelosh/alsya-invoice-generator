@@ -1,0 +1,268 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && ownerId == request.auth.uid;
+    }
+
+    // --- Entity Validators ---
+    function isValidBusinessProfile(data) {
+      return data.keys().hasAll([
+        'ownerId', 'companyName', 'address', 'phone', 'email',
+        'logoType', 'customLogoDataUrl', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'companyName', 'address', 'phone', 'email',
+        'logoType', 'customLogoDataUrl', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 150
+      && data.address is string && data.address.size() <= 500
+      && data.phone is string && data.phone.size() <= 50
+      && data.email is string && data.email.size() <= 150
+      && data.logoType is string && data.logoType in ['alsya', 'custom']
+      && data.customLogoDataUrl is string && data.customLogoDataUrl.size() <= 250000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'address', 'phone', 'email', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'address', 'phone', 'email', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 150
+      && data.address is string && data.address.size() <= 500
+      && data.phone is string && data.phone.size() <= 50
+      && data.email is string && data.email.size() <= 150
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoiceItemSample(item) {
+      return item is map
+        && item.keys().hasAll(['product', 'description', 'qty', 'unit', 'price', 'discount', 'taxRate', 'amount'])
+        && item.keys().hasOnly(['product', 'description', 'qty', 'unit', 'price', 'discount', 'taxRate', 'amount'])
+        && item.product is string && item.product.size() >= 1 && item.product.size() <= 200
+        && item.description is string && item.description.size() <= 500
+        && item.qty is number && item.qty > 0 && item.qty <= 1000000
+        && item.unit is string && item.unit.size() <= 30
+        && item.price is number && item.price >= 0 && item.price <= 1000000000000
+        && item.discount is number && item.discount >= 0 && item.discount <= 100
+        && item.taxRate is number && item.taxRate >= 0 && item.taxRate <= 100
+        && item.amount is number && item.amount >= 0 && item.amount <= 1000000000000;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+        'ownerId', 'referenceNo', 'issueDate', 'dueDate', 'paymentDate',
+        'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
+        'clientName', 'clientAddress', 'clientPhone', 'clientEmail',
+        'items', 'subtotal', 'taxTotal', 'taxInclusive', 'total',
+        'paidAmount', 'balanceDue', 'status', 'notes', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'referenceNo', 'issueDate', 'dueDate', 'paymentDate',
+        'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
+        'clientName', 'clientAddress', 'clientPhone', 'clientEmail',
+        'items', 'subtotal', 'taxTotal', 'taxInclusive', 'total',
+        'paidAmount', 'balanceDue', 'status', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.referenceNo is string && data.referenceNo.size() >= 1 && data.referenceNo.size() <= 60
+      && data.issueDate is string && data.issueDate.size() >= 4 && data.issueDate.size() <= 20
+      && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 20
+      && data.paymentDate is string && data.paymentDate.size() <= 20
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 150
+      && data.companyAddress is string && data.companyAddress.size() <= 500
+      && data.companyPhone is string && data.companyPhone.size() <= 50
+      && data.companyEmail is string && data.companyEmail.size() <= 150
+      && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 150
+      && data.clientAddress is string && data.clientAddress.size() <= 500
+      && data.clientPhone is string && data.clientPhone.size() <= 50
+      && data.clientEmail is string && data.clientEmail.size() <= 150
+      && data.items is list && data.items.size() >= 1 && data.items.size() <= 20
+      && isValidInvoiceItemSample(data.items[0])
+      && data.subtotal is number && data.subtotal >= 0
+      && data.taxTotal is number && data.taxTotal >= 0
+      && data.taxInclusive is number && data.taxInclusive >= 0
+      && data.total is number && data.total >= 0
+      && data.paidAmount is number && data.paidAmount >= 0
+      && data.balanceDue is number && data.balanceDue >= 0
+      && data.status is string && data.status in ['draft', 'unpaid', 'partial', 'paid', 'void']
+      && data.notes is string && data.notes.size() <= 1000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll([
+        'ownerId', 'paymentNo', 'invoiceNo', 'invoiceId', 'receiptDate',
+        'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
+        'receivedFrom', 'amount', 'amountInWords', 'paymentFor', 'status',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'paymentNo', 'invoiceNo', 'invoiceId', 'receiptDate',
+        'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
+        'receivedFrom', 'amount', 'amountInWords', 'paymentFor', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.paymentNo is string && data.paymentNo.size() >= 1 && data.paymentNo.size() <= 60
+      && data.invoiceNo is string && data.invoiceNo.size() <= 60
+      && data.invoiceId is string && data.invoiceId.size() <= 128
+      && data.receiptDate is string && data.receiptDate.size() >= 4 && data.receiptDate.size() <= 20
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 150
+      && data.companyAddress is string && data.companyAddress.size() <= 500
+      && data.companyPhone is string && data.companyPhone.size() <= 50
+      && data.companyEmail is string && data.companyEmail.size() <= 150
+      && data.receivedFrom is string && data.receivedFrom.size() >= 1 && data.receivedFrom.size() <= 150
+      && data.amount is number && data.amount > 0 && data.amount <= 1000000000000
+      && data.amountInWords is string && data.amountInWords.size() >= 1 && data.amountInWords.size() <= 400
+      && data.paymentFor is string && data.paymentFor.size() >= 1 && data.paymentFor.size() <= 500
+      && data.status is string && data.status in ['issued', 'void']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /businessProfiles/{profileId} {
+      allow get: if isValidId(profileId) && isOwner(profileId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(profileId)
+        && isOwner(profileId)
+        && isValidBusinessProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(profileId)
+        && isOwner(profileId)
+        && isValidBusinessProfile(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'address', 'phone', 'email', 'logoType', 'customLogoDataUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(profileId) && isOwner(profileId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(clientId)
+        && isVerifiedUser()
+        && isValidClient(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId)
+        && isVerifiedUser()
+        && isValidClient(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'address', 'phone', 'email', 'updatedAt'
+        ]);
+      allow delete: if isValidId(clientId) && isOwner(existing().ownerId);
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(invoiceId)
+        && isVerifiedUser()
+        && isValidInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(invoiceId)
+        && isVerifiedUser()
+        && isValidInvoice(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'void'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Record payment / update payment status
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'paidAmount', 'balanceDue', 'paymentDate', 'status', 'updatedAt'
+          ]) ||
+          // Action: Full invoice edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'referenceNo', 'issueDate', 'dueDate', 'paymentDate',
+            'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
+            'clientName', 'clientAddress', 'clientPhone', 'clientEmail',
+            'items', 'subtotal', 'taxTotal', 'taxInclusive', 'total',
+            'paidAmount', 'balanceDue', 'status', 'notes', 'updatedAt'
+          ]) ||
+          // Action: Void invoice
+          (incoming().status == 'void' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(invoiceId) && isOwner(existing().ownerId);
+    }
+
+    match /receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(receiptId)
+        && isVerifiedUser()
+        && isValidReceipt(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(receiptId)
+        && isVerifiedUser()
+        && isValidReceipt(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'void'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit receipt
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'paymentNo', 'invoiceNo', 'invoiceId', 'receiptDate',
+            'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
+            'receivedFrom', 'amount', 'amountInWords', 'paymentFor', 'status', 'updatedAt'
+          ]) ||
+          // Action: Void receipt
+          (incoming().status == 'void' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(receiptId) && isOwner(existing().ownerId);
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Alsya Billing - Generator Invoice & Kuitansi",
+  "description": "Aplikasi generator invoice dan kuitansi dengan export PDF, cetak langsung, serta dashboard riwayat transaksi terintegrasi database.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

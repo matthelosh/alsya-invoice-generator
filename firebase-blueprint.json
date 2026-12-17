@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "BusinessProfile": {
+      "title": "BusinessProfile",
+      "description": "Company identity and default letterhead configuration for invoices and receipts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "logoType": {
+          "type": "string",
+          "enum": ["alsya", "custom"]
+        },
+        "customLogoDataUrl": {
+          "type": "string",
+          "maxLength": 250000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "companyName",
+        "address",
+        "phone",
+        "email",
+        "logoType",
+        "customLogoDataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Saved customer or institutional recipient record for quick invoice and receipt filling.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "address",
+        "phone",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Commercial invoice document with line items, tax/discount totals, and payment status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "issueDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "companyAddress": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "companyPhone": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "companyEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "clientAddress": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "clientPhone": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1..20) of invoice line items."
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "taxTotal": {
+          "type": "number"
+        },
+        "taxInclusive": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "balanceDue": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "unpaid", "partial", "paid", "void"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "referenceNo",
+        "issueDate",
+        "dueDate",
+        "paymentDate",
+        "companyName",
+        "companyAddress",
+        "companyPhone",
+        "companyEmail",
+        "clientName",
+        "clientAddress",
+        "clientPhone",
+        "clientEmail",
+        "items",
+        "subtotal",
+        "taxTotal",
+        "taxInclusive",
+        "total",
+        "paidAmount",
+        "balanceDue",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Official payment receipt (Kuitansi) linked optionally to an invoice.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paymentNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "invoiceNo": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "invoiceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "receiptDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "companyAddress": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "companyPhone": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "companyEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "receivedFrom": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "amount": {
+          "type": "number"
+        },
+        "amountInWords": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "paymentFor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["issued", "void"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "paymentNo",
+        "invoiceNo",
+        "invoiceId",
+        "receiptDate",
+        "companyName",
+        "companyAddress",
+        "companyPhone",
+        "companyEmail",
+        "receivedFrom",
+        "amount",
+        "amountInWords",
+        "paymentFor",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/businessProfiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/BusinessProfile"
+      },
+      "description": "User-owned business letterhead settings keyed by user UID."
+    },
+    "/clients/{clientId}": {
+      "schema": {
+        "$ref": "#/entities/Client"
+      },
+      "description": "User-owned client directory entries."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": {
+        "$ref": "#/entities/Invoice"
+      },
+      "description": "User-owned commercial invoices."
+    },
+    "/receipts/{receiptId}": {
+      "schema": {
+        "$ref": "#/entities/Receipt"
+      },
+      "description": "User-owned payment receipts (Kuitansi)."
+    }
+  }
+}
