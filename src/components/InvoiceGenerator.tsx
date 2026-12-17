@@ -20,6 +20,7 @@ import {
   calculateInvoiceItemAmount,
   calculateInvoiceTotals,
   formatRp,
+  getTodayISO,
 } from '../utils/formatters';
 import { InvoicePaper } from './InvoicePaper';
 
@@ -69,6 +70,33 @@ export function InvoiceGenerator({
     value: InvoiceRecord[K]
   ) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleStatusChange = (nextStatus: InvoiceStatus) => {
+    setDraft((prev) => {
+      const currentTotals = calculateInvoiceTotals(prev.items, prev.paidAmount, prev.status);
+      if (nextStatus === 'paid') {
+        return {
+          ...prev,
+          status: 'paid',
+          paidAmount: currentTotals.total,
+          paymentDate: prev.paymentDate || getTodayISO(),
+        };
+      }
+      if (nextStatus === 'unpaid') {
+        return {
+          ...prev,
+          status: 'unpaid',
+          paidAmount: 0,
+          paymentDate: '',
+        };
+      }
+      return { ...prev, status: nextStatus };
+    });
+  };
+
+  const handleMarkPaid = () => {
+    handleStatusChange('paid');
   };
 
   const handleSelectClient = (clientId: string) => {
@@ -261,9 +289,9 @@ export function InvoiceGenerator({
                   Status Dokumen
                 </label>
                 <select
-                  value={draft.status}
+                  value={computed.status}
                   disabled={isVoid}
-                  onChange={(e) => updateField('status', e.target.value as InvoiceStatus)}
+                  onChange={(e) => handleStatusChange(e.target.value as InvoiceStatus)}
                   className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#2E608B]/20 focus:border-[#2E608B]"
                 >
                   <option value="unpaid">Belum Lunas</option>
@@ -547,9 +575,20 @@ export function InvoiceGenerator({
             </h3>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Sudah Dibayar / Lunas (Rp)
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Sudah Dibayar / Lunas (Rp)
+                  </label>
+                  {!isVoid && computed.total > 0 && computed.status !== 'paid' && (
+                    <button
+                      type="button"
+                      onClick={handleMarkPaid}
+                      className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap"
+                    >
+                      Tandai Lunas
+                    </button>
+                  )}
+                </div>
                 <input
                   type="number"
                   min={0}
