@@ -6,7 +6,6 @@ import {
   FilePlus2,
   Layers,
   LayoutDashboard,
-  LogIn,
   LogOut,
   Menu,
   Printer,
@@ -15,11 +14,16 @@ import {
 } from 'lucide-react';
 import { auth, googleProvider, testConnection } from './lib/firebase';
 import {
+  addAllowedUser,
+  checkUserAuthorized,
+  fetchAllowedUsers,
   fetchBusinessProfile,
   fetchClients,
   fetchInvoices,
   fetchReceipts,
   importClientsBatch,
+  isBootstrappedAdminEmail,
+  removeAllowedUser,
   removeClient,
   removeInvoice,
   removeReceipt,
@@ -32,14 +36,13 @@ import {
 } from './services/firestoreService';
 import type { ParsedClientInput } from './utils/clientImporter';
 import {
+  ADMIN_EMAIL,
+  AllowedUserRecord,
   BusinessProfile,
   ClientRecord,
   DEFAULT_BUSINESS_PROFILE,
   InvoiceRecord,
   ReceiptRecord,
-  SAMPLE_CLIENT,
-  SAMPLE_INVOICE,
-  SAMPLE_RECEIPT,
 } from './types';
 import {
   addDaysISO,
@@ -61,6 +64,7 @@ import { BulkGeneratorView } from './components/BulkGeneratorView';
 import { ClientsAndProfileView } from './components/ClientsAndProfileView';
 import { InvoicePaper } from './components/InvoicePaper';
 import { ReceiptPaper } from './components/ReceiptPaper';
+import { LoginView } from './components/LoginView';
 
 type NavTab = 'dashboard' | 'invoice' | 'receipt' | 'bulk' | 'settings';
 
@@ -71,6 +75,11 @@ type PrintOrPreviewDoc =
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(false);
+  const [authorizedUid, setAuthorizedUid] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [allowedUsers, setAllowedUsers] = useState<AllowedUserRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
@@ -82,15 +91,9 @@ export default function App() {
     ownerId: 'local',
     ...DEFAULT_BUSINESS_PROFILE,
   });
-  const [clients, setClients] = useState<ClientRecord[]>([
-    { id: 'sample-client', ownerId: 'local', ...SAMPLE_CLIENT },
-  ]);
-  const [invoices, setInvoices] = useState<InvoiceRecord[]>([
-    { id: 'sample-inv', ownerId: 'local', ...SAMPLE_INVOICE },
-  ]);
-  const [receipts, setReceipts] = useState<ReceiptRecord[]>([
-    { id: 'sample-rec', ownerId: 'local', ...SAMPLE_RECEIPT },
-  ]);
+  const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [receipts, setReceipts] = useState<ReceiptRecord[]>([]);
 
   const [editingInvoice, setEditingInvoice] = useState<{
     record: InvoiceRecord;
@@ -145,31 +148,112 @@ export default function App() {
 
   useEffect(() => {
     if (!authReady) return;
-    if (user) {
-      loadWorkspaceData(user.uid);
-    } else {
-      // Guest preview mode initialized with Alsya Sederhana sample fixtures
+    let cancelled = false;
+
+    if (!user) {
+      setAuthorizedUid(null);
+      setCheckingAuth(false);
+      setAllowedUsers([]);
       setBusinessProfile({ ownerId: 'local', ...DEFAULT_BUSINESS_PROFILE });
-      setClients([{ id: 'sample-client', ownerId: 'local', ...SAMPLE_CLIENT }]);
-      setInvoices([{ id: 'sample-inv', ownerId: 'local', ...SAMPLE_INVOICE }]);
-      setReceipts([{ id: 'sample-rec', ownerId: 'local', ...SAMPLE_RECEIPT }]);
+      setClients([]);
+      setInvoices([]);
+      setReceipts([]);
+      return;
     }
+
+    void (async () => {
+      setCheckingAuth(true);
+      let allowed = false;
+      try {
+        allowed = await checkUserAuthorized(user.email);
+      } catch {
+        allowed = false;
+      }
+
+      if (cancelled) return;
+
+      if (!allowed) {
+        setAuthorizedUid(null);
+        setAllowedUsers([]);
+        setAuthError(
+          `Akses ditolak: akun ${user.email || 'ini'} tidak terdaftar dalam daftar pengguna yang diizinkan. Hubungi administrator (${ADMIN_EMAIL}).`
+        );
+        await signOut(auth);
+        if (!cancelled) {
+          setCheckingAuth(false);
+        }
+        return;
+      }
+
+      setAuthError('');
+      setAuthorizedUid(user.uid);
+      await loadWorkspaceData(user.uid);
+
+      if (!cancelled && isBootstrappedAdminEmail(user.email)) {
+        try {
+          const list = await fetchAllowedUsers();
+          if (!cancelled) setAllowedUsers(list);
+        } catch {
+          if (!cancelled) setAllowedUsers([]);
+        }
+      } else if (!cancelled) {
+        setAllowedUsers([]);
+      }
+
+      if (!cancelled) {
+        setCheckingAuth(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [authReady, user, loadWorkspaceData]);
 
   const handleSignIn = async () => {
+    setSigningIn(true);
+    setAuthError('');
     try {
       await signInWithPopup(auth, googleProvider);
-      showToast('Berhasil masuk dengan Google');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal masuk';
-      showToast(`Login dibatalkan: ${msg}`);
+      setAuthError(
+        msg.includes('popup-closed-by-user')
+          ? 'Jendela login Google ditutup sebelum selesai.'
+          : msg.includes('unauthorized-domain')
+          ? 'Domain ini belum didaftarkan di Authorized Domains Firebase Authentication.'
+          : `Gagal masuk: ${msg}`
+      );
+      showToast('Login dibatalkan');
+    } finally {
+      setSigningIn(false);
     }
   };
 
   const handleSignOut = async () => {
     await signOut(auth);
+    setAuthorizedUid(null);
+    setAllowedUsers([]);
     setActiveTab('dashboard');
+    setMobileMenuOpen(false);
     showToast('Anda telah keluar');
+  };
+
+  const handleAddAllowedUser = async (email: string, label: string) => {
+    if (!user || !isBootstrappedAdminEmail(user.email)) return;
+    const saved = await addAllowedUser(user.uid, email, label);
+    setAllowedUsers((prev) => {
+      const filtered = prev.filter((item) => item.id !== saved.id);
+      return [...filtered, saved].sort((a, b) => a.email.localeCompare(b.email));
+    });
+    showToast(`Akses login diberikan untuk ${saved.email}`);
+  };
+
+  const handleRemoveAllowedUser = async (allowedId: string) => {
+    if (!user || !isBootstrappedAdminEmail(user.email)) return;
+    await removeAllowedUser(allowedId);
+    setAllowedUsers((prev) => prev.filter((item) => item.id !== allowedId));
+    showToast('Akses pengguna dicabut');
   };
 
   const handleSeedSample = async () => {
@@ -572,6 +656,27 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="text-center space-y-2">
+          <div className="w-8 h-8 border-2 border-[#2E608B] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-medium text-slate-600">Memeriksa sesi akun...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || authorizedUid !== user.uid) {
+    return (
+      <LoginView
+        signingIn={signingIn || checkingAuth || Boolean(user && authorizedUid !== user.uid)}
+        authError={authError}
+        onGoogleSignIn={handleSignIn}
+      />
+    );
+  }
+
   return (
     <>
       {/* Dynamic @page orientation for direct printing */}
@@ -645,34 +750,39 @@ export default function App() {
             })}
           </nav>
 
-          <div className="p-4 border-t border-slate-200 space-y-2">
-            <p className="text-[11px] font-medium text-slate-500 truncate">
-              {businessProfile.companyName}
-            </p>
-            {user ? (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-600 truncate">
-                  {user.email}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="text-slate-400 hover:text-slate-800 p-1"
-                  title="Keluar"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
+          <div className="p-4 border-t border-slate-200 space-y-2.5">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || 'Akun'}
+                    referrerPolicy="no-referrer"
+                    className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded-full bg-[#2E608B]/15 text-[#1E4E79] text-xs font-bold flex items-center justify-center shrink-0">
+                    {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 truncate">
+                    {user.displayName || businessProfile.companyName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {user.email}
+                  </p>
+                </div>
               </div>
-            ) : (
               <button
                 type="button"
-                onClick={handleSignIn}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#2E608B] rounded-lg hover:bg-[#234B6E] transition-colors"
+                onClick={handleSignOut}
+                className="text-slate-400 hover:text-rose-700 p-1.5 rounded-md hover:bg-slate-100 shrink-0"
+                title="Keluar dari akun"
               >
-                <LogIn className="w-3.5 h-3.5" />
-                Masuk Google
+                <LogOut className="w-4 h-4" />
               </button>
-            )}
+            </div>
           </div>
         </aside>
 
@@ -720,6 +830,26 @@ export default function App() {
                   </button>
                 ))}
               </nav>
+              <div className="p-4 border-t border-slate-200">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">
+                      {user.displayName || businessProfile.companyName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {user.email}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 rounded-md shrink-0"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Keluar
+                  </button>
+                </div>
+              </div>
             </aside>
           </div>
         )}
@@ -747,16 +877,6 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              {!user && (
-                <button
-                  type="button"
-                  onClick={handleSignIn}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-slate-900 whitespace-nowrap shrink-0"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  Masuk Google
-                </button>
-              )}
               <button
                 type="button"
                 onClick={openNewInvoice}
@@ -863,10 +983,14 @@ export default function App() {
                 businessProfile={businessProfile}
                 clients={clients}
                 isSignedIn={Boolean(user)}
+                isAdmin={isBootstrappedAdminEmail(user.email)}
+                allowedUsers={allowedUsers}
                 onSaveProfile={handleSaveProfile}
                 onSaveClient={handleSaveClient}
                 onImportClients={handleImportClients}
                 onDeleteClient={handleDeleteClient}
+                onAddAllowedUser={handleAddAllowedUser}
+                onRemoveAllowedUser={handleRemoveAllowedUser}
               />
             )}
           </main>

@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, Plus, Save, Trash2, Upload, X } from 'lucide-react';
-import type { BusinessProfile, ClientRecord } from '../types';
+import { Download, FileSpreadsheet, Plus, Save, ShieldCheck, Trash2, Upload, UserPlus, X } from 'lucide-react';
+import {
+  ADMIN_EMAIL,
+  type AllowedUserRecord,
+  type BusinessProfile,
+  type ClientRecord,
+} from '../types';
 import {
   downloadClientCsvTemplate,
   filterDuplicateClients,
@@ -13,6 +18,8 @@ interface ClientsAndProfileViewProps {
   businessProfile: BusinessProfile;
   clients: ClientRecord[];
   isSignedIn: boolean;
+  isAdmin: boolean;
+  allowedUsers: AllowedUserRecord[];
   onSaveProfile: (profile: Omit<BusinessProfile, 'id' | 'ownerId'>) => Promise<void>;
   onSaveClient: (
     client: Omit<ClientRecord, 'id' | 'ownerId' | 'createdAtMs' | 'updatedAtMs'>,
@@ -20,16 +27,22 @@ interface ClientsAndProfileViewProps {
   ) => Promise<void>;
   onImportClients: (clients: ParsedClientInput[]) => Promise<void>;
   onDeleteClient: (clientId: string) => Promise<void>;
+  onAddAllowedUser: (email: string, label: string) => Promise<void>;
+  onRemoveAllowedUser: (allowedId: string) => Promise<void>;
 }
 
 export function ClientsAndProfileView({
   businessProfile,
   clients,
   isSignedIn,
+  isAdmin,
+  allowedUsers,
   onSaveProfile,
   onSaveClient,
   onImportClients,
   onDeleteClient,
+  onAddAllowedUser,
+  onRemoveAllowedUser,
 }: ClientsAndProfileViewProps) {
   const [profileForm, setProfileForm] = useState({
     companyName: businessProfile.companyName,
@@ -56,6 +69,11 @@ export function ClientsAndProfileView({
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [importingClients, setImportingClients] = useState(false);
   const [importFileError, setImportFileError] = useState('');
+
+  const [allowedEmail, setAllowedEmail] = useState('');
+  const [allowedLabel, setAllowedLabel] = useState('');
+  const [addingAllowedUser, setAddingAllowedUser] = useState(false);
+  const [allowedError, setAllowedError] = useState('');
 
   const parsedImport = useMemo(
     () => parseClientImportText(importRawText),
@@ -151,8 +169,39 @@ export function ClientsAndProfileView({
     }
   };
 
+  const handleAllowedUserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = allowedEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAllowedError('Masukkan alamat email Google yang valid.');
+      return;
+    }
+    if (cleanEmail === ADMIN_EMAIL) {
+      setAllowedError('Email administrator utama sudah terdaftar secara permanen.');
+      return;
+    }
+    if (allowedUsers.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
+      setAllowedError('Email ini sudah terdaftar dalam daftar pengguna yang diizinkan.');
+      return;
+    }
+    setAllowedError('');
+    setAddingAllowedUser(true);
+    try {
+      await onAddAllowedUser(cleanEmail, allowedLabel.trim());
+      setAllowedEmail('');
+      setAllowedLabel('');
+    } catch (err) {
+      setAllowedError(
+        err instanceof Error ? err.message : 'Gagal menambahkan pengguna.'
+      );
+    } finally {
+      setAddingAllowedUser(false);
+    }
+  };
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       {/* Business Profile Form */}
       <form
         onSubmit={handleProfileSubmit}
@@ -589,6 +638,124 @@ export function ClientsAndProfileView({
             </div>
           </div>
         </div>
+      )}
+      </div>
+
+      {/* Admin-only Authorized Users Management */}
+      {isAdmin && (
+        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+          <div className="border-b border-slate-100 pb-3 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck className="w-5 h-5 text-[#2E608B] shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Akses Login (Pengguna Diizinkan)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Hanya email Google di bawah ini yang dapat masuk dan mengakses aplikasi.
+                </p>
+              </div>
+            </div>
+            <span className="text-xs text-slate-500 font-mono-num">
+              {allowedUsers.length + 1} akun diizinkan
+            </span>
+          </div>
+
+          <form
+            onSubmit={handleAllowedUserSubmit}
+            className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50/70 p-4 border border-slate-200 rounded-lg items-end"
+          >
+            <div className="md:col-span-5">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Email Google
+              </label>
+              <input
+                type="email"
+                required
+                maxLength={150}
+                placeholder="nama@gmail.com"
+                value={allowedEmail}
+                onChange={(e) => setAllowedEmail(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E608B]/20"
+              />
+            </div>
+            <div className="md:col-span-4">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Nama / Keterangan (Opsional)
+              </label>
+              <input
+                type="text"
+                maxLength={100}
+                placeholder="Mis. Staff Keuangan"
+                value={allowedLabel}
+                onChange={(e) => setAllowedLabel(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E608B]/20"
+              />
+            </div>
+            <div className="md:col-span-3">
+              <button
+                type="submit"
+                disabled={addingAllowedUser}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#2E608B] rounded-lg hover:bg-[#234B6E] transition-colors disabled:opacity-50"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                {addingAllowedUser ? 'Menambahkan...' : 'Izinkan Email'}
+              </button>
+            </div>
+            {allowedError && (
+              <p className="md:col-span-12 text-xs font-medium text-rose-700">
+                {allowedError}
+              </p>
+            )}
+          </form>
+
+          <div className="divide-y divide-slate-200">
+            <div className="py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900 truncate">
+                  {ADMIN_EMAIL}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Administrator Utama · Akses permanen
+                </p>
+              </div>
+              <span className="text-[11px] font-medium text-[#2E608B] shrink-0">
+                Admin
+              </span>
+            </div>
+
+            {allowedUsers.length === 0 ? (
+              <p className="py-4 text-xs text-slate-500">
+                Belum ada akun Google tambahan yang diizinkan selain administrator utama.
+              </p>
+            ) : (
+              allowedUsers.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">
+                      {entry.email}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      {entry.label || 'Pengguna Diizinkan'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveAllowedUser(entry.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 rounded shrink-0"
+                    title="Cabut akses login"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Cabut Akses
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

@@ -1,3 +1,13 @@
+export const ADMIN_EMAIL = 'matthelosh@gmail.com';
+
+export interface AllowedUserRecord {
+  id: string;
+  email: string;
+  label: string;
+  addedByUid: string;
+  createdAtMs?: number;
+}
+
 export type LogoType = 'alsya' | 'custom';
 
 export interface BusinessProfile {

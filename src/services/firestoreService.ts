@@ -15,6 +15,8 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  ADMIN_EMAIL,
+  AllowedUserRecord,
   BusinessProfile,
   ClientRecord,
   DEFAULT_BUSINESS_PROFILE,
@@ -26,6 +28,92 @@ import {
   SAMPLE_RECEIPT,
 } from '../types';
 import { calculateInvoiceTotals, clampStr } from '../utils/formatters';
+
+export function emailToDocKey(email: string): string {
+  return email
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\-]/g, '_')
+    .slice(0, 128);
+}
+
+export function isBootstrappedAdminEmail(email?: string | null): boolean {
+  return Boolean(email && email.trim().toLowerCase() === ADMIN_EMAIL);
+}
+
+export async function checkUserAuthorized(email?: string | null): Promise<boolean> {
+  if (!email) return false;
+  if (isBootstrappedAdminEmail(email)) return true;
+  const key = emailToDocKey(email);
+  if (!key) return false;
+  const path = `allowedUsers/${key}`;
+  try {
+    const snap = await getDoc(doc(db, 'allowedUsers', key));
+    return snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function fetchAllowedUsers(): Promise<AllowedUserRecord[]> {
+  const path = 'allowedUsers';
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          email: data.email || '',
+          label: data.label || '',
+          addedByUid: data.addedByUid || '',
+          createdAtMs: tsToMs(data.createdAt),
+        } as AllowedUserRecord;
+      })
+      .sort((a, b) => a.email.localeCompare(b.email));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function addAllowedUser(
+  adminUid: string,
+  email: string,
+  label: string
+): Promise<AllowedUserRecord> {
+  const cleanEmail = clampStr(email.toLowerCase(), 150);
+  const key = emailToDocKey(cleanEmail);
+  const path = `allowedUsers/${key}`;
+  const cleanLabel = clampStr(label, 100);
+
+  try {
+    await setDoc(doc(db, 'allowedUsers', key), {
+      email: cleanEmail,
+      label: cleanLabel,
+      addedByUid: adminUid,
+      createdAt: serverTimestamp(),
+    });
+    return {
+      id: key,
+      email: cleanEmail,
+      label: cleanLabel,
+      addedByUid: adminUid,
+      createdAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function removeAllowedUser(allowedId: string): Promise<void> {
+  const path = `allowedUsers/${allowedId}`;
+  try {
+    await deleteDoc(doc(db, 'allowedUsers', allowedId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
 
 function tsToMs(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();

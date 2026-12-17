@@ -29,11 +29,40 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function emailDocKey(email) {
+      return email.lower().replace('[^a-z0-9_\\-]', '_');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'matthelosh@gmail.com';
+    }
+
+    function isAllowedUser() {
+      return isAdmin() || (
+        isVerifiedUser()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/allowedUsers/$(emailDocKey(request.auth.token.email)))
+      );
+    }
+
     function isOwner(ownerId) {
-      return isVerifiedUser() && ownerId == request.auth.uid;
+      return isAllowedUser() && ownerId == request.auth.uid;
     }
 
     // --- Entity Validators ---
+    function isValidAllowedUser(data, allowedId) {
+      return data.keys().hasAll(['email', 'label', 'addedByUid', 'createdAt'])
+        && data.keys().hasOnly(['email', 'label', 'addedByUid', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && emailDocKey(data.email) == allowedId
+        && data.label is string && data.label.size() <= 100
+        && isValidId(data.addedByUid)
+        && data.addedByUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
     function isValidBusinessProfile(data) {
       return data.keys().hasAll([
         'ownerId', 'companyName', 'address', 'phone', 'email',
@@ -159,9 +188,27 @@ service cloud.firestore {
 
     // --- Collection Rules ---
 
+    match /allowedUsers/{allowedId} {
+      // Any verified user can check ONLY their own allowlist document; Admin can read/manage all
+      allow get: if isValidId(allowedId) && (
+        isAdmin() || (
+          isVerifiedUser()
+          && request.auth.token.email is string
+          && allowedId == emailDocKey(request.auth.token.email)
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(allowedId)
+        && isAdmin()
+        && isValidAllowedUser(incoming(), allowedId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(allowedId) && isAdmin();
+    }
+
     match /businessProfiles/{profileId} {
       allow get: if isValidId(profileId) && isOwner(profileId) && (resource == null || existing().ownerId == request.auth.uid);
-      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isAllowedUser() && existing().ownerId == request.auth.uid;
       allow create: if isValidId(profileId)
         && isOwner(profileId)
         && isValidBusinessProfile(incoming())
@@ -182,14 +229,14 @@ service cloud.firestore {
 
     match /clients/{clientId} {
       allow get: if isValidId(clientId) && isOwner(existing().ownerId);
-      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isAllowedUser() && existing().ownerId == request.auth.uid;
       allow create: if isValidId(clientId)
-        && isVerifiedUser()
+        && isAllowedUser()
         && isValidClient(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(clientId)
-        && isVerifiedUser()
+        && isAllowedUser()
         && isValidClient(incoming())
         && existing().ownerId == request.auth.uid
         && incoming().ownerId == existing().ownerId
@@ -203,14 +250,14 @@ service cloud.firestore {
 
     match /invoices/{invoiceId} {
       allow get: if isValidId(invoiceId) && isOwner(existing().ownerId);
-      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isAllowedUser() && existing().ownerId == request.auth.uid;
       allow create: if isValidId(invoiceId)
-        && isVerifiedUser()
+        && isAllowedUser()
         && isValidInvoice(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(invoiceId)
-        && isVerifiedUser()
+        && isAllowedUser()
         && isValidInvoice(incoming())
         && existing().ownerId == request.auth.uid
         && existing().status != 'void'
@@ -218,11 +265,9 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Record payment / update payment status
           incoming().diff(existing()).affectedKeys().hasOnly([
             'paidAmount', 'balanceDue', 'paymentDate', 'status', 'updatedAt'
           ]) ||
-          // Action: Full invoice edit
           incoming().diff(existing()).affectedKeys().hasOnly([
             'referenceNo', 'issueDate', 'dueDate', 'paymentDate',
             'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
@@ -230,7 +275,6 @@ service cloud.firestore {
             'items', 'subtotal', 'taxTotal', 'taxInclusive', 'total',
             'paidAmount', 'balanceDue', 'status', 'notes', 'updatedAt'
           ]) ||
-          // Action: Void invoice
           (incoming().status == 'void' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
         );
       allow delete: if isValidId(invoiceId) && isOwner(existing().ownerId);
@@ -238,14 +282,14 @@ service cloud.firestore {
 
     match /receipts/{receiptId} {
       allow get: if isValidId(receiptId) && isOwner(existing().ownerId);
-      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isAllowedUser() && existing().ownerId == request.auth.uid;
       allow create: if isValidId(receiptId)
-        && isVerifiedUser()
+        && isAllowedUser()
         && isValidReceipt(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(receiptId)
-        && isVerifiedUser()
+        && isAllowedUser()
         && isValidReceipt(incoming())
         && existing().ownerId == request.auth.uid
         && existing().status != 'void'
@@ -253,13 +297,11 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Edit receipt
           incoming().diff(existing()).affectedKeys().hasOnly([
             'paymentNo', 'invoiceNo', 'invoiceId', 'receiptDate',
             'companyName', 'companyAddress', 'companyPhone', 'companyEmail',
             'receivedFrom', 'amount', 'amountInWords', 'paymentFor', 'status', 'updatedAt'
           ]) ||
-          // Action: Void receipt
           (incoming().status == 'void' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
         );
       allow delete: if isValidId(receiptId) && isOwner(existing().ownerId);

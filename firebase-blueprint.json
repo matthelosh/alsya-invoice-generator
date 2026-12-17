@@ -1,5 +1,31 @@
 {
   "entities": {
+    "AllowedUser": {
+      "title": "AllowedUser",
+      "description": "Authorized Google account email allowed to sign in and use the application.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "addedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "label", "addedByUid", "createdAt"]
+    },
     "BusinessProfile": {
       "title": "BusinessProfile",
       "description": "Company identity and default letterhead configuration for invoices and receipts.",
@@ -328,6 +354,12 @@
     }
   },
   "firestore": {
+    "/allowedUsers/{allowedId}": {
+      "schema": {
+        "$ref": "#/entities/AllowedUser"
+      },
+      "description": "Email allowlist controlling which verified Google accounts can access the workspace."
+    },
     "/businessProfiles/{profileId}": {
       "schema": {
         "$ref": "#/entities/BusinessProfile"
