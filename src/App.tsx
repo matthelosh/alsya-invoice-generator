@@ -716,9 +716,9 @@ export default function App() {
 
       {/* Interactive App Shell */}
       <div className="no-print min-h-screen bg-slate-50 flex">
-        {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-slate-200 shrink-0">
-          <div className="h-16 px-5 border-b border-slate-200 flex items-center gap-3">
+        {/* Desktop Sidebar (fixed) */}
+        <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 w-64 bg-white border-r border-slate-200">
+          <div className="h-16 px-5 border-b border-slate-200 flex items-center gap-3 shrink-0">
             <AlsyaLogo
               logoType={businessProfile.logoType}
               customLogoDataUrl={businessProfile.customLogoDataUrl}
@@ -729,7 +729,7 @@ export default function App() {
             </span>
           </div>
 
-          <nav className="flex-1 p-3 space-y-1">
+          <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -750,7 +750,7 @@ export default function App() {
             })}
           </nav>
 
-          <div className="p-4 border-t border-slate-200 space-y-2.5">
+          <div className="p-4 border-t border-slate-200 space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 {user.photoURL ? (
@@ -794,7 +794,7 @@ export default function App() {
               onClick={() => setMobileMenuOpen(false)}
             />
             <aside className="relative z-10 w-64 bg-white h-full flex flex-col border-r border-slate-200">
-              <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5">
                   <AlsyaLogo
                     logoType={businessProfile.logoType}
@@ -813,7 +813,7 @@ export default function App() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <nav className="flex-1 p-3 space-y-1">
+              <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
                 {navItems.map((item) => (
                   <button
                     key={item.id}
@@ -830,7 +830,7 @@ export default function App() {
                   </button>
                 ))}
               </nav>
-              <div className="p-4 border-t border-slate-200">
+              <div className="p-4 border-t border-slate-200 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-900 truncate">
@@ -855,9 +855,9 @@ export default function App() {
         )}
 
         {/* Main Viewport */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* Top Header Bar (3-zone contract) */}
-          <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-8 shrink-0">
+        <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
+          {/* Top Header Bar (sticky, 3-zone contract) */}
+          <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-8 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
