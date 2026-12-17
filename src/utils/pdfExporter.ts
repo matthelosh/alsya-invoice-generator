@@ -207,16 +207,42 @@ function renderInvoiceOntoPdf(
     });
   }
 
+  // 6. Notes & Signature Footer
+  y += 10;
+  if (y + 38 > 280) {
+    doc.addPage('a4', 'portrait');
+    y = 22;
+  }
+
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.line(margin, y, pageW - margin, y);
+  y += 7;
+
   if (invoice.notes) {
-    y += 12;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(71, 85, 105);
     doc.text('Catatan:', margin, y);
-    y += 4.5;
     doc.setFont('helvetica', 'normal');
-    doc.text(doc.splitTextToSize(invoice.notes, contentW), margin, y);
+    doc.text(doc.splitTextToSize(invoice.notes, contentW - 68), margin, y + 4.5);
   }
+
+  const sigCenterX = pageW - margin - 28;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(55, 65, 81);
+  doc.text('Hormat kami,', sigCenterX, y, { align: 'center' });
+
+  const sigLineY = y + 22;
+  doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.35);
+  doc.line(sigCenterX - 26, sigLineY, sigCenterX + 26, sigLineY);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text(invoice.companyName, sigCenterX, sigLineY + 5, { align: 'center' });
 }
 
 function renderReceiptOntoPdf(
@@ -321,7 +347,7 @@ function renderReceiptOntoPdf(
   doc.setDrawColor(180, 188, 196);
   doc.line(valColX, forEndY, pageW - margin, forEndY);
 
-  const bottomDividerY = Math.max(forEndY + 7, 94);
+  const bottomDividerY = Math.min(Math.max(forEndY + 6, 90), 106);
   doc.setDrawColor(148, 163, 184);
   doc.setLineWidth(0.3);
   doc.line(margin, bottomDividerY, pageW - margin, bottomDividerY);
@@ -345,15 +371,24 @@ function renderReceiptOntoPdf(
   doc.setFontSize(12);
   doc.text(formatNumberEN(receipt.amount), boxX + 3, bottomY);
 
-  const sigCenterX = pageW - margin - 38;
+  const sigCenterX = pageW - margin - 34;
+  const sigTopY = bottomDividerY + 8;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text(formatDateMonthDayYear(receipt.receiptDate), sigCenterX, bottomY - 3, {
+  doc.setFontSize(9.5);
+  doc.setTextColor(31, 41, 55);
+  doc.text(formatDateMonthDayYear(receipt.receiptDate), sigCenterX, sigTopY, {
     align: 'center',
   });
+
+  const sigLineY = sigTopY + 17;
+  doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.35);
+  doc.line(sigCenterX - 25, sigLineY, sigCenterX + 25, sigLineY);
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  doc.text(receipt.companyName, sigCenterX, bottomY + 3.5, { align: 'center' });
+  doc.setFontSize(10);
+  doc.setTextColor(17, 24, 39);
+  doc.text(receipt.companyName, sigCenterX, sigLineY + 5, { align: 'center' });
 }
 
 export async function exportInvoiceToPdf(

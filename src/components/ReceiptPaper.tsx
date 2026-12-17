@@ -15,7 +15,7 @@ export function ReceiptPaper({
   customLogoDataUrl = '',
 }: ReceiptPaperProps) {
   return (
-    <div className="print-paper bg-white text-slate-900 w-full max-w-[840px] mx-auto px-7 py-7 sm:px-10 sm:py-9 border border-slate-200 shadow-sm relative">
+    <div className="print-paper bg-white text-slate-900 w-full max-w-[840px] mx-auto px-7 py-6 sm:px-10 sm:py-8 print:py-4 border border-slate-200 shadow-sm relative">
       {receipt.status === 'void' && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-15">
           <span className="text-5xl font-bold tracking-widest text-rose-700 border-4 border-rose-700 px-8 py-3 -rotate-12">
@@ -103,8 +103,8 @@ export function ReceiptPaper({
       </div>
 
       {/* Bottom Total & Signature */}
-      <div className="pt-6 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
+      <div className="pt-5 pb-1 flex flex-col sm:flex-row sm:items-start justify-between gap-6">
+        <div className="flex items-center gap-4 pt-2">
           <span className="text-[17px] font-bold text-slate-950 whitespace-nowrap">
             Jumlah Rp
           </span>
@@ -115,13 +115,16 @@ export function ReceiptPaper({
           </div>
         </div>
 
-        <div className="text-center sm:pr-12">
+        <div className="text-center min-w-[200px] sm:mr-6">
           <p className="text-[13px] text-slate-800">
             {formatDateMonthDayYear(receipt.receiptDate)}
           </p>
-          <p className="mt-0.5 text-[14px] font-bold text-slate-950">
-            {receipt.companyName}
-          </p>
+          <div className="h-14" />
+          <div className="border-t border-slate-400 pt-1.5">
+            <p className="text-[13.5px] font-bold text-slate-950">
+              {receipt.companyName}
+            </p>
+          </div>
         </div>
       </div>
     </div>

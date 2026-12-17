@@ -226,12 +226,27 @@ export function InvoicePaper({
         </div>
       </div>
 
-      {invoice.notes && (
-        <div className="mt-10 pt-4 border-t border-slate-200 text-[12px] text-slate-600">
-          <p className="font-semibold text-slate-700 mb-1">Catatan:</p>
-          <p className="whitespace-pre-line leading-relaxed">{invoice.notes}</p>
+      {/* Notes & Signature Footer */}
+      <div className="mt-10 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-start justify-between gap-8">
+        {invoice.notes ? (
+          <div className="flex-1 text-[12px] text-slate-600">
+            <p className="font-semibold text-slate-700 mb-1">Catatan:</p>
+            <p className="whitespace-pre-line leading-relaxed">{invoice.notes}</p>
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <div className="w-56 ml-auto text-center shrink-0 pt-2">
+          <p className="text-[12.5px] text-slate-700">Hormat kami,</p>
+          <div className="h-20" />
+          <div className="border-t border-slate-400 pt-1.5">
+            <p className="text-[13px] font-bold text-slate-800">
+              {invoice.companyName}
+            </p>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
